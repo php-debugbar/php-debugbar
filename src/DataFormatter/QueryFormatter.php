@@ -89,8 +89,9 @@ class QueryFormatter extends DataFormatter
      */
     public function formatSqlWithBindings(string $sql, array $bindings, ?\PDO $pdo = null): string
     {
+        $positional = [];
+        $named = [];
         foreach ($this->checkBindings($bindings) as $key => $binding) {
-
             if (is_string($key) && str_starts_with($key, ':')) {
                 $key = substr($key, 1);
             }
@@ -103,16 +104,33 @@ class QueryFormatter extends DataFormatter
                 $binding = $this->quoteBinding($binding, $pdo);
             }
 
-            // This regex matches placeholders only, not the question marks,
-            // nested in quotes, while we iterate through the bindings
-            // and substitute placeholders by suitable values.
-            $regex = is_numeric($key)
-                ? "/(?<!\?)\?(?=(?:[^'\\\\']*'[^'\\\\']*')*[^'\\\\']*$)(?!\?)/"
-                : "/:{$key}(?![A-Za-z0-9_])(?=(?:[^'\\\\']*'[^'\\\\']*')*[^'\\\\']*$)/";
-            $sql = preg_replace($regex, addcslashes((string) $binding, '$'), $sql, is_numeric($key) ? 1 : -1) ?? $sql;
+            if (is_numeric($key)) {
+                $positional[] = (string) $binding;
+            } else {
+                $named[$key] = (string) $binding;
+            }
         }
 
-        return $sql;
+        if (!$positional && !$named) {
+            return $sql;
+        }
+
+        // Walk the query once: quoted strings and `??` are skipped, so only real
+        // placeholders are substituted, and substituted values are never scanned again.
+        $regex = "/'(?:[^'\\\\]++|\\\\.|'')*+'|\?{2,}|\?|:[A-Za-z0-9_]+/s";
+        $index = 0;
+
+        return preg_replace_callback($regex, function (array $match) use ($positional, $named, &$index): string {
+            $token = $match[0];
+            if ($token === '?') {
+                return $positional[$index++] ?? $token;
+            }
+            if ($token[0] === ':') {
+                return $named[substr($token, 1)] ?? $token;
+            }
+
+            return $token;
+        }, $sql) ?? $sql;
     }
 
     protected function quoteBinding(string $binding, ?\PDO $pdo = null): string
