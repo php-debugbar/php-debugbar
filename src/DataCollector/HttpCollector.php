@@ -70,7 +70,7 @@ class HttpCollector extends DataCollector implements Renderable, AssetProvider, 
         if ($this->hasTimeDataCollector()) {
             $end = microtime(true);
             $start = $duration ? $end - $duration : $end;
-            $this->addTimeMeasure('GET ' . $url, $start, $end);
+            $this->addTimeMeasure($method . ' ' . $url, $start, $end);
         }
     }
 

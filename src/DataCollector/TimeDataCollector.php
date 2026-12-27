@@ -167,8 +167,8 @@ class TimeDataCollector extends DataCollector implements Renderable, Resettable
         $oldMeasure = &$this->measures[$hash];
         $oldMeasure['values'] ??= [array_intersect_key($oldMeasure, $valueKeys)];
         $oldMeasure['values'][] = array_intersect_key($measure, $valueKeys);
-        $oldMeasure['start'] = min($oldMeasure['start'], $oldMeasure['start']);
-        $oldMeasure['end'] = max($oldMeasure['end'], $oldMeasure['end']);
+        $oldMeasure['start'] = min($oldMeasure['start'], $measure['start']);
+        $oldMeasure['end'] = max($oldMeasure['end'], $measure['end']);
         $oldMeasure['memory'] += $measure['memory'];
         $oldMeasure['memory_str'] = $this->getDataFormatter()->formatBytes($oldMeasure['memory']);
         $oldMeasure['duration'] += $measure['duration'];

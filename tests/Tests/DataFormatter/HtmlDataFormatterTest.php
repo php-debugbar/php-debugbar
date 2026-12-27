@@ -221,4 +221,12 @@ class HtmlDataFormatterTest extends DebugBarTestCase
         $this->assertArrayHasKey('inline_js', $assets);
         $this->assertArrayHasKey('html_var_dumper', $assets['inline_js']);
     }
+
+    public function testInvalidUtf8ScalarIsNotDropped(): void
+    {
+        $d = new HtmlDataFormatter();
+
+        $this->assertStringContainsString('binary', $d->formatVar("binary \xff\xfe data"));
+        $this->assertNotSame('', $d->formatVar('a' . str_repeat('é', 5000) . 'zzzz'));
+    }
 }
