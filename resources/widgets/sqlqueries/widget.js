@@ -273,11 +273,11 @@
                     sql[stmt].keys.push(i);
                 }
                 // Add classes to all duplicate SQL statements.
+                const listItems = this.el.querySelectorAll(`.${csscls('list-item')}`);
                 for (const stmt in sql) {
                     if (sql[stmt].keys.length > 1) {
                         duplicate += sql[stmt].keys.length;
                         for (let i = 0; i < sql[stmt].keys.length; i++) {
-                            const listItems = this.el.querySelectorAll(`.${csscls('list-item')}`);
                             if (listItems[sql[stmt].keys[i]]) {
                                 listItems[sql[stmt].keys[i]].classList.add(csscls('sql-duplicate'));
                             }

@@ -84,7 +84,9 @@
      * @return {boolean}
      */
     const isSafeUrl = PhpDebugBar.Widgets.isSafeUrl = function (url) {
-        return typeof url === 'string' && !/^\s*(?:javascript|data|vbscript):/i.test(url);
+        // Browsers ignore whitespace and control characters in a URL scheme, so strip them before checking.
+        // eslint-disable-next-line no-control-regex
+        return typeof url === 'string' && !/^(?:javascript|data|vbscript):/i.test(url.replace(/[\u0000-\u0020]/g, ''));
     };
 
     /**
