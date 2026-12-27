@@ -23,8 +23,8 @@ class LocalizationCollector extends DataCollector implements Renderable
      */
     public function getLocale(): string|false
     {
-        /** @phpstan-ignore argument.type */
-        return setlocale(LC_ALL, 0);
+        // The string '0' returns the current locale without changing it
+        return setlocale(LC_ALL, '0');
     }
 
     /**
@@ -54,10 +54,12 @@ class LocalizationCollector extends DataCollector implements Renderable
             'domain' => [
                 'icon' => 'bookmark',
                 'map'  => 'localization.domain',
+                'default' => "''",
             ],
             'locale' => [
                 'icon' => 'flag',
                 'map'  => 'localization.locale',
+                'default' => "''",
             ],
         ];
     }
