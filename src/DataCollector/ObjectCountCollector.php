@@ -30,6 +30,7 @@ class ObjectCountCollector extends DataCollector implements DataCollectorInterfa
     {
         $this->classList = [];
         $this->classCount = 0;
+        $this->classSummary = [];
     }
 
     /**
