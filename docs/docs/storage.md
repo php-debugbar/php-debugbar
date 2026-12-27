@@ -20,10 +20,22 @@ $storage = new DebugBar\Storage\FileStorage($directory);
 
 ### Redis
 
-Stores data inside a Redis hash. Uses [Predis](http://github.com/nrk/predis).
+Stores data inside Redis. Accepts a [Predis](http://github.com/nrk/predis) client or a phpredis
+`Redis` or `RedisCluster` instance. Entries expire through a Redis TTL based on the `autoPrune` setting.
 ```php
 $storage = new DebugBar\Storage\RedisStorage($client);
 ```
+
+### Memcached
+
+Stores data inside Memcached.
+```php
+$storage = new DebugBar\Storage\MemcachedStorage($memcached, 'phpdebugbar', 86400);
+```
+
+The second argument is the key namespace and the third the expiration in seconds. The default
+expiration is `0`, which means entries never expire. This storage does not use the automatic
+pruning settings described below; set an expiration instead.
 
 ### PDO
 
@@ -65,7 +77,7 @@ $storage = new DebugBar\Storage\SqliteStorage(
 The storage automatically removes old entries based on the configured parameters:
 
 - `autoPrune`: Number of hours to keep entries
-- `autoPruneProbability`: Chance between 0-100 that GC runs on each save
+- `autoPruneProbability`: Chance between 1-100 that GC runs on each save
 
 You can set autoPrune to `false` to disable automatic pruning.
 

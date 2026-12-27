@@ -42,7 +42,9 @@ $renderer->dumpJsAssets();
 
 Retrieving the assets:
 ```php
-list($cssFiles, $jsFiles, $inlineCss, $inlineJs, $inlineHead) = $renderer->getAssets();
+$assets = $renderer->getAssets();
+// $assets['css'], $assets['js']: arrays of file paths
+// $assets['inline_css'], $assets['inline_js'], $assets['inline_head']: arrays of inline content
 ```
 
 ### Asset Handler
@@ -68,9 +70,12 @@ Note that you can only use the debug bar assets and manage the dependencies by y
 using `$renderer->setIncludeVendors(false)`. Instead of false, *css* or *js* may be used
 to only include css or js assets of vendors.
 
+This only applies to the non-minified files. The minified dist files (the default, see below)
+already bundle the vendor assets, so `setIncludeVendors()` and `disableVendor()` have no effect on them.
+
 ### Minified dist files
 By default, the debug bar uses the minified files from the dist folder. These are generated automatically and include  all vendor and widget files.
-If you want to use the non-minified files, you can set `$renderer->useDistFiles(false)`.
+If you want to use the non-minified files, you can set `$renderer->setUseDistFiles(false)`.
 When using dist files, any additional scripts or inline scripts/styles will still be included.
 
 ## The Javascript object
@@ -119,15 +124,18 @@ $renderer->setInitialization(JavascriptRenderer::INITIALIZE_CONSTRUCTOR);
 echo $renderer->render();
 ```
 
-This has the result of printing:
+This prints a script that creates the object, binds the AJAX handler and adds the dataset, without
+adding any controls. Simplified:
 ```html
 <script type="text/javascript">
-var phpdebugbar = new MyDebugBar();
-phpdebugbar.addDataSet({ ... });
+const phpdebugbar = new MyDebugBar({ ... });
+phpdebugbar.ajaxHandler = new PhpDebugBar.AjaxHandler(phpdebugbar, undefined, true);
+window.phpdebugbar = phpdebugbar;
+window.phpdebugbar.addDataSet({ ... });
 </script>
 ```
 
-Using `setInitialization(0)` will only render the addDataSet part.
+To only render the addDataSet part, use `render(false)` as shown above.
 
 ### Defining controls
 

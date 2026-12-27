@@ -6,19 +6,17 @@ Collectors provided in the `DebugBar\DataCollector` namespace.
 ## Messages
 
 Provides a way to log messages (compatible with [PSR-3 logger](https://github.com/php-fig/fig-standards/blob/master/accepted/PSR-3-logger-interface.md)).
-You can call the `useHtmlVarDumper()` function to use VarDumper's interactive HTML dumper for
-interactively rendering complex variables.  If you do that, you must properly render
-[inline assets](../docs/rendering.md#assets) when rendering the debug bar in addition to the normal js/css
-static assets.
+Complex variables are rendered with the collector's [data formatter](../docs/data-formatter.md), which
+by default is the interactive HTML dumper.
 ```php
-$c = new DebugBar\DataCollector\MessagesCollector();
-$c->useHtmlVarDumper(); // Enables prettier dumps of objects; requires inline assets
-$debugbar->addCollector($c);
+$debugbar->addCollector(new DebugBar\DataCollector\MessagesCollector());
 
 $debugbar['messages']->info('hello world');
 $complicated_variable = array(1, 2, array(3, 4));
-$debugbar['messages']->info($complicated_variable); // interactive HTML variable dumping
+$debugbar['messages']->addMessage($complicated_variable); // interactive HTML variable dumping
 ```
+
+The PSR-3 methods (`info()`, `error()`, ...) only accept strings; use `addMessage()` to log any other value.
 
 You can have multiple messages collector by naming them:
 ```php
@@ -96,10 +94,11 @@ $pdoCollector->addConnection($pdoWrite, 'write-db');
 $debugbar->addCollector($pdoCollector);
 ```
     
-If you want to see your PDO requests in the TimeDataCollector, you must add the PDOConnector to the $debugbar _first_
+If you want to see your PDO requests in the TimeDataCollector, pass it to the PDOCollector with `setTimeDataCollector()`:
 ```php
 $timeDataCollector = new DebugBar\DataCollector\TimeDataCollector();
-$pdoCollector = new DebugBar\DataCollector\PDO\PDOCollector($pdo, $timeDataCollector);
+$pdoCollector = new DebugBar\DataCollector\PDO\PDOCollector($pdo);
+$pdoCollector->setTimeDataCollector($timeDataCollector);
 
 $debugBar->addCollector($pdoCollector);
 $debugBar->addCollector($timeDataCollector);
@@ -120,32 +119,30 @@ $pdoCollector->setRenderSqlWithParams(false);
 
 ## RequestData
 
-Collects the data of PHP's global variables.  You can call the `useHtmlVarDumper()` function to use
-VarDumper's interactive HTML dumper for rendering the variables.  If you do that, you must properly
-render [inline assets](../docs/rendering.md#assets) when rendering the debug bar in addition to the normal
-js/css static assets.
+Collects the data of PHP's global variables. The variables are rendered with the collector's
+[data formatter](../docs/data-formatter.md).
 ```php
 $requestDataCollector = new DebugBar\DataCollector\RequestDataCollector();
-$requestDataCollector->useHtmlVarDumper();
 $debugbar->addCollector($requestDataCollector);
 ```
 
 ### Masking sensitive data
-By default, any keys with 'password', 'key', or 'secret' in their name are hidden.
-You can hide more sensitive data by calling `hideSuperglobalKeys()`:
+By default, the values of any keys with 'password', 'secret', 'token' or 'php-auth-pw' in their name are masked
+(case-insensitive). Other keys, such as `api_key` or the session cookie, are shown as-is.
+You can mask more keys by calling `addMaskedKeys()` with an array of names or `fnmatch()` patterns:
 
 ```php
 $requestDataCollector = new DebugBar\DataCollector\RequestDataCollector();
-$requestDataCollector->addMaskedKeys('pass');
+$requestDataCollector->addMaskedKeys(['pass', 'api_key']);
 $debugbar->addCollector($requestDataCollector);
 ```
 
-### Hiding the current URI indicator
-The Request tab also adds a current URI indicator. You can disable this:
+### Showing the current URI indicator
+The Request tab can also add a current URI indicator. This is disabled by default; you can enable it:
 
 ```php
 $requestDataCollector = new DebugBar\DataCollector\RequestDataCollector();
-$requestDataCollector->setShowUriIndicator(false);
+$requestDataCollector->setShowUriIndicator(true);
 ```
 ## Http Requests
 
@@ -156,7 +153,8 @@ The details will be rendered in the details tab upon clicking on the request.
 You can optionally add a TimeDataCollector to the DebugBar to see the time in your Timeline.
 
 ```php
-$httpCollector = new DebugBar\DataCollector\HttpCollector(timeCollector: $timeCollector);
+$httpCollector = new DebugBar\DataCollector\HttpCollector();
+$httpCollector->setTimeDataCollector($timeCollector); // Optional
 $debugbar->addCollector($httpCollector);
 
 $httpCollector->addRequest(
@@ -176,13 +174,19 @@ $httpCollector->addRequest(
 ````
 ## Templates
 
-The TemplateCollector can add rendered remplates
+The TemplateCollector can add rendered templates
 
 ```php
 $templateCollector = new DebugBar\DataCollector\TemplateCollector();
 $debugbar->addCollector($templateCollector);
 
-$templateCollector->addTemplate('index.html.twig', ['items' => $items,], 'twig');
+$templateCollector->addTemplate('index.html.twig', ['items' => $items], 'twig', '/path/to/templates/index.html.twig');
+```
+
+The type and path may be `null`:
+
+```php
+$templateCollector->addTemplate('index.html.twig', ['items' => $items], null, null);
 ```
 
 ## Object Count
@@ -202,18 +206,23 @@ for ($i = 0; $i <= 20; $i++) {
 
 ## Config
 
-Used to display any key/value pairs array.  You can call the `useHtmlVarDumper()` function to use
-VarDumper's interactive HTML dumper for rendering the variables.  If you do that, you must properly
-render [inline assets](../docs/rendering.md#assets) when rendering the debug bar in addition to the normal
-js/css static assets.
+Used to display any key/value pairs array. The values are rendered with the collector's
+[data formatter](../docs/data-formatter.md).
 ```php
 $data = array('foo' => 'bar');
 $configCollector = new DebugBar\DataCollector\ConfigCollector($data);
-$configCollector->useHtmlVarDumper();
 $debugbar->addCollector($configCollector);
 ```
 
 You can provide a different name for this collector in the second argument of the constructor.
+
+Sensitive values are masked the same way as in the RequestData collector. The masking is applied when the data
+is set, so add extra keys before calling `setData()`:
+```php
+$configCollector = new DebugBar\DataCollector\ConfigCollector();
+$configCollector->addMaskedKeys(['api_key']);
+$configCollector->setData($data);
+```
 
 ## AggregatedCollector
 

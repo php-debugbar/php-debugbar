@@ -4,6 +4,10 @@ The debug bar can open previous sets of collected data which were stored using
 a storage handler (see previous section). To do so, it needs to be provided an
 url to an open handler.
 
+> **Warning: The open handler has no access control.** Anyone who can reach its URL can list, read and
+> clear all stored requests, including request data, session data and queries. Only expose it in
+> development, or protect the endpoint yourself.
+
 An open handler must respect a very simple protocol. The default implementation
 is `DebugBar\OpenHandler`.
 ```php

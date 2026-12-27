@@ -17,110 +17,94 @@ DebugBar\DataCollector\DataCollector::setDefaultDataFormatter(new DebugBar\DataF
 
 PHP Debug Bar integrates with Symfony's
 [VarDumper](https://symfony.com/doc/current/components/var_dumper.html) component to provide
-interactive HTML-based variable dumps. This is accomplished via the
-`DebugBar\DataFormatter\DebugBarVarDumper` class, which wraps VarDumper functionality for use by the
-debug bar.
+interactive HTML-based variable dumps. This is done by the
+`DebugBar\DataFormatter\HtmlDataFormatter` class, which is the default formatter.
 
-Debug bar users who wish to take advantage of this feature must ensure that they properly render
-[inline assets](rendering.md#assets) when rendering the debug bar. That's because collectors
-using the variable dumper return the static assets of the HTML variable dumper, which includes
-inline assets.
+The formatter provides the inline assets of the HTML variable dumper. The `JavascriptRenderer`
+includes the assets of each collector's formatter automatically, so make sure you properly render
+[inline assets](rendering.md#assets) when rendering the debug bar.
 
-By default, collectors inheriting from `DebugBar\DataCollector\DataCollector` will use the
-`DebugBarVarDumper` instance specified by the static `DataCollector::setDefaultVarDumper` function.
-This can be overridden on a per-collector basis by the non-static `DataCollector::setVarDumper`
-function.
+Collectors inheriting from `DebugBar\DataCollector\DataCollector` use the formatter set with the
+static `DataCollector::setDefaultDataFormatter()` function. This can be overridden on a per-collector
+basis with the non-static `DataCollector::setDataFormatter()` function.
 ```php
+use DebugBar\DataCollector\DataCollector;
+use DebugBar\DataFormatter\HtmlDataFormatter;
+
 // Modify default options used globally by all collectors
-DataCollector::getDefaultVarDumper()->mergeClonerOptions(array(
+$formatter = new HtmlDataFormatter();
+$formatter->mergeClonerOptions(array(
     'max_items' => 50,
 ));
+DataCollector::setDefaultDataFormatter($formatter);
 
 // Modify options for a specific collector
-$varDumper = new DebugBarVarDumper();
-$varDumper->mergeDumperOptions(array(
+$formatter = new HtmlDataFormatter();
+$formatter->mergeDumperOptions(array(
     'max_string' => 100,
 ));
-$collector->setVarDumper($varDumper);
+$collector->setDataFormatter($formatter);
 ```
 
-VarDumper has two key classes that are used by `DebugBarVarDumper`. The options can be set using
+VarDumper has two key classes that are used by `HtmlDataFormatter`. The options can be set using
 the `mergeClonerOptions`, `resetClonerOptions`, `mergeDumperOptions`, and `resetDumperOptions`
-methods on `DebugBarVarDumper`.
+methods.
 
  - `VarCloner`: Cloners copy the contents of a variable into a serializable format. They are
    intended to run as fast as possible; advanced rendering/formatting is saved for the dumper.
    Classes known as casters control how particular data types are serialized; if no caster exists,
    then a generic serialization is done. You can specify custom casters using the
    `additional_casters` option; the default list of casters can be overridden with the `casters`
-   option. Finally, the number of items and maximum string length to clone can be controlled via the
-   `max_items`, `min_depth`, and `max_string` options; consult the
+   option. Finally, the number of items, depth and maximum string length to clone can be controlled
+   via the `max_items`, `min_depth`, `max_depth` and `max_string` options; consult the
    [VarDumper documentation](https://symfony.com/doc/current/components/var_dumper/advanced.html)
-   for more information on these options, which have a considerable performance impact. Note that
-   the `min_depth` option requires VarDumper 3.4 or newer.
+   for more information on these options, which have a considerable performance impact. The
+   defaults are `max_items` 1000 and `max_string` 10000. The cloner options are available on all
+   formatters.
  - `HtmlDumper`: Dumpers format cloned data for a particular destination, such as command-line or
-   HTML. `DebugBarVarDumper` only uses the `HtmlDumper`. Custom styles can be specified via the
-   `styles` option, but this is not generally needed. If using VarDumper 3.2 or newer, you may also
-   specify the `expanded_depth`, `max_string`, and `file_link_format` options. `expanded_depth`
-   controls the tree depth that should be expanded by default upon initial rendering. `max_string`
-   can be used to truncate strings beyond the initial truncation done by the cloner.
-   `file_link_format` is a format string used to generate links to source code files.
+   HTML. `HtmlDataFormatter` uses the `HtmlDumper`. Custom styles can be specified via the
+   `styles` option, but this is not generally needed. You may also specify the `expanded_depth`,
+   `max_string`, and `file_link_format` options. `expanded_depth` controls the tree depth that
+   should be expanded by default upon initial rendering. `max_string` can be used to truncate
+   strings beyond the initial truncation done by the cloner. `file_link_format` is a format string
+   used to generate links to source code files.
 
-A collector wishing to take advantage of this feature must call the `renderVar()` function and
-return the HTML result as part of the request dataset:
+A collector wishing to take advantage of this feature calls `formatVar()` on its formatter and
+returns the result as part of the request dataset, together with a flag telling the widget whether
+the value is HTML:
 ```php
 public function collectVariable($v)
 {
-    // This will clone and then dump the variable in one operation:
-    $this->variableHtml = $this->getVarDumper()->renderVar($v);
+    $this->variable = $this->getDataFormatter()->formatVar($v);
 }
 
 public function collect()
 {
-    return array('variableHtml' => $this->variableHtml);
+    return array(
+        'variable' => $this->variable,
+        'is_html' => $this->isHtmlVarDumperUsed(),
+    );
 }
 ```
 
-The collector may then render the raw HTML in a Javascript widget:
+The widget may then render the HTML, and must fall back to text for the other formatters:
 ```js
-if (value.variableHtml) {
-    var val = $('<span />').html(value.variableHtml).appendTo(otherElement);
+const val = document.createElement('span');
+if (value.is_html) {
+    val.innerHTML = value.variable;
+} else {
+    val.textContent = value.variable;
 }
-```
-
-If the collector takes advantage of the variable dumper, as shown above, then it must also
-implement the `AssetProvider` interface and include the assets of the variable dumper. This does
-not take place by default, because not all collectors will use the variable dumper.
-```php
-class MyCollector extends DataCollector implements Renderable, AssetProvider
-{
-    public function getAssets() {
-        return $this->getVarDumper()->getAssets();
-    }
-}
-```
-
-You might want to clone a variable initially, and only dump it at a later time. This is supported by
-the `captureVar()` and `renderCapturedVar()` functions. It's also possible to render only portions
-of a cloned variable at a time.
-```php
-$testData = array('one', 'two', 'three');
-$cloned_variable = $this->getVarDumper()->captureVar($testData);
-
-// Later, when you want to render it. Note the second parameter is $seekPath; here we specify
-// to only render the second array element (index 1). $html will therefore only contain 'two'.
-$html = $this->getVarDumper()->renderCapturedVar($cloned_variable, array(1));
+otherElement.append(val);
 ```
 
 ## Text formatting
 
 An instance of `DebugBar\DataFormatter\DataFormatterInterface` is used by collectors to
-format variables into a text-only format.
+format variables, durations, byte sizes and class names.
 
-The default instance is `DebugBar\DataFormatter\DataFormatter`. This can be modified
-using `DebugBar\DataCollector\DataCollector::setDefaultDataFormatter()`.
+`DebugBar\DataFormatter\DataFormatter` formats variables into a text-only format. Set it with
+`DebugBar\DataCollector\DataCollector::setDefaultDataFormatter()` to use plain text instead of the
+default HTML variable dumper.
 
 You can use a custom formatter for each collector using `DataCollector::setDataFormatter()`.
-
-For general-purpose variable formatting, it's recommended to use the HTML variable dumper, described
-earlier.
