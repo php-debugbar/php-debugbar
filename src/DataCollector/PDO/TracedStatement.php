@@ -67,8 +67,9 @@ class TracedStatement
     {
         $offset = 3;    // Internal calls
         $stack = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, $limit + $offset);
-        $stack = array_filter($stack, function ($frame): bool {
-            return isset($frame['file']) && !str_contains($frame['file'], '/DebugBar/DataCollector/PDO/');
+        $internalPath = __DIR__ . DIRECTORY_SEPARATOR;
+        $stack = array_filter($stack, function ($frame) use ($internalPath): bool {
+            return isset($frame['file']) && !str_starts_with($frame['file'], $internalPath);
         });
 
         $this->backtrace = array_slice($stack, 0, $limit);
