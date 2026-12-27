@@ -67,6 +67,10 @@ class FileStorage extends AbstractStorage
         $ids = [];
         $i = 0;
 
+        if (!is_dir($this->dirname)) {
+            return [];
+        }
+
         $files = new \FilesystemIterator($this->dirname, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::CURRENT_AS_PATHNAME);
         foreach ($files as $path) {
             if (is_string($path) && str_ends_with($path, '.json')) {
@@ -134,6 +138,10 @@ class FileStorage extends AbstractStorage
      */
     public function clear(): void
     {
+        if (!is_dir($this->dirname)) {
+            return;
+        }
+
         foreach (new \FilesystemIterator($this->dirname, \FilesystemIterator::CURRENT_AS_PATHNAME | \FilesystemIterator::SKIP_DOTS) as $path) {
             if (is_string($path) && is_file($path) && str_ends_with($path, '.json')) {
                 unlink($path);

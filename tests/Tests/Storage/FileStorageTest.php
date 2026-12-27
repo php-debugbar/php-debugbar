@@ -193,4 +193,13 @@ class FileStorageTest extends DebugBarTestCase
         $results = $this->s->find(['utime' => $time3]);
         $this->assertCount(0, $results);
     }
+
+    public function testFindAndClearWithoutDirectory(): void
+    {
+        $storage = new FileStorage($this->dirname . '/missing');
+
+        $this->assertSame([], $storage->find());
+        $storage->clear();
+        $this->assertDirectoryDoesNotExist($this->dirname . '/missing');
+    }
 }

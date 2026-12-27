@@ -197,7 +197,7 @@ class MessagesCollector extends AbstractLogger implements DataCollectorInterface
                     $context[$key] = $formatted;
                 } else {
                     // Context is rendered as HTML, so escape plain text output
-                    $context[$key] = htmlspecialchars((string) $formatted, ENT_QUOTES, 'UTF-8');
+                    $context[$key] = htmlspecialchars((string) $formatted, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
                 }
             }
         } else {
