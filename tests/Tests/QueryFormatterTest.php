@@ -498,4 +498,36 @@ class QueryFormatterTest extends DebugBarTestCase
 
         $this->assertEquals("SELECT * FROM users WHERE data = '[object stdClass]'", $result);
     }
+
+    public function testPlaceholdersAreReplacedWhenQueryContainsBackslashes(): void
+    {
+        $formatter = new QueryFormatter();
+
+        $result = $formatter->formatSqlWithBindings("select * from t where a = ? and type = 'App\\Models\\User' and b = :b", [5, ':b' => 6]);
+
+        $this->assertEquals("select * from t where a = 5 and type = 'App\\Models\\User' and b = 6", $result);
+    }
+
+    public function testPlaceholdersInsideQuotedStringsAreNotReplaced(): void
+    {
+        $formatter = new QueryFormatter();
+
+        $result = $formatter->formatSqlWithBindings("select '?', 'it''s :a', '\\'?', a ?? b, ? from t where a = :a", [1, ':a' => 2]);
+
+        $this->assertEquals("select '?', 'it''s :a', '\\'?', a ?? b, 1 from t where a = 2", $result);
+    }
+
+    public function testManyBindingsAreFormattedInLinearTime(): void
+    {
+        $formatter = new QueryFormatter();
+
+        $rows = 5000;
+        $sql = 'insert into t (a, b) values ' . implode(', ', array_fill(0, $rows, '(?, ?)'));
+
+        $start = microtime(true);
+        $result = $formatter->formatSqlWithBindings($sql, array_fill(0, $rows * 2, 'x'));
+
+        $this->assertLessThan(1.0, microtime(true) - $start);
+        $this->assertEquals('insert into t (a, b) values ' . implode(', ', array_fill(0, $rows, "('x', 'x')")), $result);
+    }
 }
