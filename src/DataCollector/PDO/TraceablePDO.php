@@ -250,7 +250,7 @@ class TraceablePDO extends PDO
 
         if ($this->pdo->getAttribute(PDO::ATTR_ERRMODE) !== PDO::ERRMODE_EXCEPTION && $result === false) {
             $error = $this->pdo->errorInfo();
-            $ex = new PDOException($error[2], $error[0]);
+            $ex = new PDOException((string) ($error[2] ?? ''), (int) $error[0]);
         }
 
         $trace->end($ex);

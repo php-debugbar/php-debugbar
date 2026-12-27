@@ -60,4 +60,47 @@ class PDOCollectorTest extends DebugBarTestCase
         $this->assertSame($statements[0]->getPreparedId(), $statements[1]->getPreparedId());
         $this->assertNotSame($statements[0]->getPreparedId(), $statements[2]->getPreparedId());
     }
+
+    public function testDebugBarResetClearsExecutedStatements(): void
+    {
+        $collector = new PDOCollector(new \PDO('sqlite::memory:'));
+        $collector->setDataFormatter(new DataFormatter());
+
+        $debugbar = new \DebugBar\DebugBar();
+        $debugbar->addCollector($collector);
+
+        $pdo = $collector->getConnections()['default'];
+        $pdo->exec('SELECT 1');
+        $this->assertSame(1, $collector->collect()['nb_statements']);
+
+        $debugbar->reset();
+        $pdo->exec('SELECT 2');
+
+        $this->assertSame(1, $collector->collect()['nb_statements']);
+    }
+
+    public function testFailedExecInSilentModeIsTracedAndReturnsFalse(): void
+    {
+        $native = new \PDO('sqlite::memory:');
+        $native->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_SILENT);
+        $pdo = new TraceablePDO($native);
+
+        $this->assertFalse($pdo->exec('INSERT INTO missing_table VALUES (1)'));
+
+        $statements = $pdo->getExecutedStatements();
+        $this->assertCount(1, $statements);
+        $this->assertFalse($statements[0]->isSuccess());
+    }
+
+    public function testBacktraceStartsOutsideTheCollector(): void
+    {
+        $pdo = new TraceablePDO(new \PDO('sqlite::memory:'));
+        $pdo->enableBacktrace(5);
+        $pdo->exec('SELECT 1');
+
+        $backtrace = $pdo->getExecutedStatements()[0]->getBacktrace();
+
+        $this->assertNotEmpty($backtrace);
+        $this->assertSame(__FILE__, reset($backtrace)['file']);
+    }
 }
