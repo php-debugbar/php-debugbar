@@ -61,6 +61,120 @@ class PDOCollectorTest extends DebugBarTestCase
         $this->assertNotSame($statements[0]->getPreparedId(), $statements[2]->getPreparedId());
     }
 
+    public function testBoundVariablesAreReadWhenTheStatementIsExecuted(): void
+    {
+        $pdo = new TraceablePDO(new \PDO('sqlite::memory:'));
+
+        $statement = $pdo->prepare('SELECT :name, :city');
+        $this->assertInstanceOf(TraceablePDOStatement::class, $statement);
+        $statement->bindParam(':name', $name);
+        $statement->bindParam(':city', $city);
+
+        $name = 'John';
+        $city = "\xff\xfe";
+        $statement->execute();
+        $this->assertSame(['John', "\xff\xfe"], $statement->fetch(\PDO::FETCH_NUM));
+
+        $name = 'Mary';
+        $statement->execute();
+        $this->assertSame(['Mary', "\xff\xfe"], $statement->fetch(\PDO::FETCH_NUM));
+
+        $statements = $pdo->getExecutedStatements();
+
+        $this->assertSame([':name' => 'John', ':city' => '[BINARY DATA]'], $statements[0]->getParameters());
+        $this->assertSame([':name' => 'Mary', ':city' => '[BINARY DATA]'], $statements[1]->getParameters());
+    }
+
+    public function testBindValueReplacesABoundVariable(): void
+    {
+        $pdo = new TraceablePDO(new \PDO('sqlite::memory:'));
+
+        $statement = $pdo->prepare('SELECT ?, ?');
+        $this->assertInstanceOf(TraceablePDOStatement::class, $statement);
+        $name = 'John';
+        $statement->bindParam(1, $name);
+        $statement->bindValue(2, 'x');
+        $statement->bindValue(1, 'Mary');
+        $statement->execute();
+
+        $this->assertSame('John', $name);
+        $this->assertSame([1 => 'Mary', 2 => 'x'], $pdo->getExecutedStatements()[0]->getParameters());
+    }
+
+    public function testInputParametersReplaceEarlierBindings(): void
+    {
+        $pdo = new TraceablePDO(new \PDO('sqlite::memory:'));
+
+        $statement = $pdo->prepare('SELECT :city');
+        $this->assertInstanceOf(TraceablePDOStatement::class, $statement);
+        $city = 'Madrid';
+        $statement->bindParam(':city', $city);
+        $statement->execute();
+        $this->assertSame('Madrid', $statement->fetchColumn());
+
+        $statement->execute(['city' => 'Sevilla']);
+        $this->assertSame('Sevilla', $statement->fetchColumn());
+
+        $city = 'Valencia';
+        $statement->execute();
+        $this->assertSame('Sevilla', $statement->fetchColumn());
+
+        $statement->bindValue(':city', 'Bilbao');
+        $statement->execute();
+        $this->assertSame('Bilbao', $statement->fetchColumn());
+
+        $statements = $pdo->getExecutedStatements();
+        $this->assertSame([':city' => 'Madrid'], $statements[0]->getParameters());
+        $this->assertSame(['city' => 'Sevilla'], $statements[1]->getParameters());
+        $this->assertSame([':city' => 'Sevilla'], $statements[2]->getParameters());
+        $this->assertSame([':city' => 'Bilbao'], $statements[3]->getParameters());
+    }
+
+    public function testNamesWithAndWithoutTheColonAreTheSameParameter(): void
+    {
+        $pdo = new TraceablePDO(new \PDO('sqlite::memory:'));
+
+        $statement = $pdo->prepare('SELECT :city');
+        $this->assertInstanceOf(TraceablePDOStatement::class, $statement);
+        $city = 'Vigo';
+        $statement->bindParam('city', $city);
+        $statement->execute();
+        $this->assertSame('Vigo', $statement->fetchColumn());
+
+        $statement->bindValue(':city', 'Bilbao');
+        $statement->execute();
+        $this->assertSame('Bilbao', $statement->fetchColumn());
+
+        $statement->bindValue('city', 'Madrid');
+        $statement->execute();
+        $this->assertSame('Madrid', $statement->fetchColumn());
+
+        $statements = $pdo->getExecutedStatements();
+        $this->assertSame([':city' => 'Vigo'], $statements[0]->getParameters());
+        $this->assertSame([':city' => 'Bilbao'], $statements[1]->getParameters());
+        $this->assertSame([':city' => 'Madrid'], $statements[2]->getParameters());
+    }
+
+    public function testPositionalInputParametersAreKeptForTheNextExecution(): void
+    {
+        $pdo = new TraceablePDO(new \PDO('sqlite::memory:'));
+
+        $statement = $pdo->prepare('SELECT ?, ?');
+        $this->assertInstanceOf(TraceablePDOStatement::class, $statement);
+        $statement->bindValue(1, 'a');
+        $statement->bindValue(2, 'b');
+        $statement->execute(['c', 'd']);
+        $this->assertSame(['c', 'd'], $statement->fetch(\PDO::FETCH_NUM));
+
+        $statement->bindValue(1, 'e');
+        $statement->execute();
+        $this->assertSame(['e', 'd'], $statement->fetch(\PDO::FETCH_NUM));
+
+        $statements = $pdo->getExecutedStatements();
+        $this->assertSame(['c', 'd'], $statements[0]->getParameters());
+        $this->assertSame([1 => 'e', 2 => 'd'], $statements[1]->getParameters());
+    }
+
     public function testDebugBarResetClearsExecutedStatements(): void
     {
         $collector = new PDOCollector(new \PDO('sqlite::memory:'));
