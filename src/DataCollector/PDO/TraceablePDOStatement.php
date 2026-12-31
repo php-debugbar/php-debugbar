@@ -122,7 +122,8 @@ class TraceablePDOStatement extends PDOStatement
         $preparedId = '#' . spl_object_id($this);
         $boundParameters = $this->boundParameters;
         if (is_array($input_parameters)) {
-            $boundParameters = array_merge($boundParameters, $input_parameters);
+            $boundParameters = $input_parameters;
+            $this->rememberInputParameters($input_parameters);
         }
 
         $trace = new TracedStatement($this->queryString, $boundParameters, $preparedId);
@@ -148,5 +149,21 @@ class TraceablePDOStatement extends PDOStatement
             throw $ex;
         }
         return $result;
+    }
+
+    /**
+     * PDO drops all earlier bindings when execute() gets an array, and uses the
+     * values of the array again when the next execute() is called without one
+     */
+    protected function rememberInputParameters(array $input_parameters): void
+    {
+        $this->boundVariables = [];
+        $this->boundParameters = [];
+
+        foreach ($input_parameters as $parameter => $value) {
+            // The array is 0-indexed and may omit the colon, unlike bindValue() and bindParam()
+            $parameter = is_int($parameter) ? $parameter + 1 : ':' . ltrim($parameter, ':');
+            $this->boundParameters[$parameter] = $value;
+        }
     }
 }
