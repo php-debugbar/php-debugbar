@@ -18,6 +18,11 @@ class TraceablePDOStatement extends PDOStatement
     protected array $boundParameters = [];
 
     /**
+     * References to the variables passed to bindParam()
+     */
+    protected array $boundVariables = [];
+
+    /**
      * TraceablePDOStatement constructor.
      *
      */
@@ -68,6 +73,7 @@ class TraceablePDOStatement extends PDOStatement
     public function bindParam(mixed $parameter, mixed &$variable, int $data_type = PDO::PARAM_STR, ?int $length = null, mixed $driver_options = null): bool
     {
         $this->boundParameters[$parameter] = $variable;
+        $this->boundVariables[$parameter] = &$variable;
         $args = array_merge([$parameter, &$variable], array_slice(func_get_args(), 2));
         return parent::bindParam(...$args);
     }
@@ -89,6 +95,7 @@ class TraceablePDOStatement extends PDOStatement
     public function bindValue(mixed $parameter, mixed $value, int $data_type = PDO::PARAM_STR): bool
     {
         $this->boundParameters[$parameter] = $value;
+        unset($this->boundVariables[$parameter]);
         return parent::bindValue(...func_get_args());
     }
 
@@ -107,6 +114,11 @@ class TraceablePDOStatement extends PDOStatement
      */
     public function execute(?array $input_parameters = null): bool
     {
+        // PDO reads the variables of bindParam() now, not when they were bound
+        foreach ($this->boundVariables as $parameter => $variable) {
+            $this->boundParameters[$parameter] = $variable;
+        }
+
         $preparedId = '#' . spl_object_id($this);
         $boundParameters = $this->boundParameters;
         if (is_array($input_parameters)) {
