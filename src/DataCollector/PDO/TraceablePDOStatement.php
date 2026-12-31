@@ -72,8 +72,9 @@ class TraceablePDOStatement extends PDOStatement
      */
     public function bindParam(mixed $parameter, mixed &$variable, int $data_type = PDO::PARAM_STR, ?int $length = null, mixed $driver_options = null): bool
     {
-        $this->boundParameters[$parameter] = $variable;
-        $this->boundVariables[$parameter] = &$variable;
+        $key = $this->normalizeParameter($parameter);
+        $this->boundParameters[$key] = $variable;
+        $this->boundVariables[$key] = &$variable;
         $args = array_merge([$parameter, &$variable], array_slice(func_get_args(), 2));
         return parent::bindParam(...$args);
     }
@@ -94,8 +95,9 @@ class TraceablePDOStatement extends PDOStatement
      */
     public function bindValue(mixed $parameter, mixed $value, int $data_type = PDO::PARAM_STR): bool
     {
-        $this->boundParameters[$parameter] = $value;
-        unset($this->boundVariables[$parameter]);
+        $key = $this->normalizeParameter($parameter);
+        $this->boundParameters[$key] = $value;
+        unset($this->boundVariables[$key]);
         return parent::bindValue(...func_get_args());
     }
 
@@ -161,9 +163,17 @@ class TraceablePDOStatement extends PDOStatement
         $this->boundParameters = [];
 
         foreach ($input_parameters as $parameter => $value) {
-            // The array is 0-indexed and may omit the colon, unlike bindValue() and bindParam()
-            $parameter = is_int($parameter) ? $parameter + 1 : ':' . ltrim($parameter, ':');
-            $this->boundParameters[$parameter] = $value;
+            // The array is 0-indexed, unlike bindValue() and bindParam()
+            $key = is_int($parameter) ? $parameter + 1 : $this->normalizeParameter($parameter);
+            $this->boundParameters[$key] = $value;
         }
+    }
+
+    /**
+     * PDO treats "name" and ":name" as the same parameter
+     */
+    protected function normalizeParameter(mixed $parameter): mixed
+    {
+        return is_string($parameter) && !str_starts_with($parameter, ':') ? ':' . $parameter : $parameter;
     }
 }

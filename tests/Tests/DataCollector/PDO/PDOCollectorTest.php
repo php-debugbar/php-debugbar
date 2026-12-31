@@ -130,6 +130,31 @@ class PDOCollectorTest extends DebugBarTestCase
         $this->assertSame([':city' => 'Bilbao'], $statements[3]->getParameters());
     }
 
+    public function testNamesWithAndWithoutTheColonAreTheSameParameter(): void
+    {
+        $pdo = new TraceablePDO(new \PDO('sqlite::memory:'));
+
+        $statement = $pdo->prepare('SELECT :city');
+        $this->assertInstanceOf(TraceablePDOStatement::class, $statement);
+        $city = 'Vigo';
+        $statement->bindParam('city', $city);
+        $statement->execute();
+        $this->assertSame('Vigo', $statement->fetchColumn());
+
+        $statement->bindValue(':city', 'Bilbao');
+        $statement->execute();
+        $this->assertSame('Bilbao', $statement->fetchColumn());
+
+        $statement->bindValue('city', 'Madrid');
+        $statement->execute();
+        $this->assertSame('Madrid', $statement->fetchColumn());
+
+        $statements = $pdo->getExecutedStatements();
+        $this->assertSame([':city' => 'Vigo'], $statements[0]->getParameters());
+        $this->assertSame([':city' => 'Bilbao'], $statements[1]->getParameters());
+        $this->assertSame([':city' => 'Madrid'], $statements[2]->getParameters());
+    }
+
     public function testPositionalInputParametersAreKeptForTheNextExecution(): void
     {
         $pdo = new TraceablePDO(new \PDO('sqlite::memory:'));
