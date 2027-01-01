@@ -94,8 +94,9 @@ class PdoStorage extends AbstractStorage
                 $where[] = "meta_$key = ?";
                 $params[] = $value;
             } elseif (in_array($key, ['uri', 'ip'], true)) {
-                $where[] = "meta_$key LIKE ? ESCAPE '\\'";
-                $params[] = $this->globToSql($value, '\\');
+                // Not a backslash, because MySQL reads '\' as an unfinished string
+                $where[] = "meta_$key LIKE ? ESCAPE '!'";
+                $params[] = $this->globToSql($value, '!');
             } elseif ($key === 'utime') {
                 $where[] = "meta_utime > ?";
                 $params[] = $value;
@@ -187,8 +188,8 @@ class PdoStorage extends AbstractStorage
             [$sqlMulti, $sqlSingle],
             str_replace(
                 // If there are any SQL matching characters, escape them first
-                [$sqlMulti, $sqlSingle],
-                [$escapeChar . $sqlMulti, $escapeChar . $sqlSingle],
+                [$escapeChar, $sqlMulti, $sqlSingle],
+                [$escapeChar . $escapeChar, $escapeChar . $sqlMulti, $escapeChar . $sqlSingle],
                 $pattern
             )
         );
