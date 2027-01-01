@@ -138,9 +138,43 @@ class PdoStorageTest extends DebugBarTestCase
         $this->assertEquals('/100\%/test', $this->s->globToSql('/100%/test'));
         $this->assertEquals('/col\_name', $this->s->globToSql('/col_name'));
 
+        // And so must the escape character itself
+        $this->assertEquals('/a\\\\b/%', $this->s->globToSql('/a\\b/*'));
+        $this->assertEquals('/wow!!/!_%', $this->s->globToSql('/wow!/_*', '!'));
+
         // Combined: glob wildcards alongside literal SQL special chars
         $this->assertEquals('/100\%/%', $this->s->globToSql('/100%/*'));
         $this->assertEquals('/col\_%', $this->s->globToSql('/col_*'));
+    }
+
+    public function testWildcardQueryHasNoBackslash(): void
+    {
+        $pdo = new class ('sqlite::memory:') extends \PDO {
+            public string $query = '';
+
+            public function prepare(string $query, array $options = []): \PDOStatement|false
+            {
+                $this->query = $query;
+
+                return parent::prepare('SELECT 1 WHERE 1 = ?', $options);
+            }
+        };
+
+        (new PdoStorage($pdo))->find(['uri' => '/user/*']);
+
+        // A backslash escapes the closing quote in MySQL
+        $this->assertStringContainsString('meta_uri LIKE ?', $pdo->query);
+        $this->assertStringNotContainsString('\\', $pdo->query);
+    }
+
+    public function testFindWithUriContainingTheEscapeCharacter(): void
+    {
+        foreach (['/wow!/1', '/wow/1', '/a\\b/1', '/ab/1'] as $uri) {
+            $this->s->save($uri, ['__meta' => ['id' => $uri, 'utime' => microtime(true), 'uri' => $uri]]);
+        }
+
+        $this->assertSame(['/wow!/1'], array_column($this->s->find(['uri' => '/wow!/*']), 'uri'));
+        $this->assertSame(['/a\\b/1'], array_column($this->s->find(['uri' => '/a\\b/*']), 'uri'));
     }
 
     public function testFindWithUriContainingPercent(): void
